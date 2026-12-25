@@ -2,6 +2,13 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.4.2] - 2026-12-25 (Phase 3.2 — Device Readiness & Phase 4 Technical Design)
+
+### Added
+- `apps/rn-android-test/App.tsx`: Controlled Two-Device Test Mode UI (Device A / Device B presets, live ICE/DTLS/RTP packets/bytes/mute/connection state panel, audio route toggles, reconnect & leave).
+- `mobile/react-native-yaro-rtc`: Added `sendIceState` and `recvIceState` to `RtcStatsSnapshot`.
+- `docs/PHASE_4_TECHNICAL_DESIGN.md`: Technical design for interactive live streaming, room messaging, active speaker detection, video simulcast, moderation, and cascaded mediasoup workers (gated on Phase 3 physical Android verification).
+
 ## [0.4.1] - 2026-12-25 (Phase 3.1 — Android Host App & Gradle Compilation)
 
 ### Added

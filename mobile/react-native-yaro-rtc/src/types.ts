@@ -38,6 +38,8 @@ export interface RtcStatsSnapshot {
   connectionState: RtcConnectionState;
   sendTransportState: string;
   recvTransportState: string;
+  sendIceState: string;
+  recvIceState: string;
   outboundBytesSent: number;
   outboundPacketsSent: number;
   inboundBytesReceived: number;

@@ -443,6 +443,8 @@ export class YaroRtcClient {
       connectionState: this.connectionState,
       sendTransportState: this.sendTransport?.connectionState ?? 'none',
       recvTransportState: this.recvTransport?.connectionState ?? 'none',
+      sendIceState: 'unknown',
+      recvIceState: 'unknown',
       outboundBytesSent: 0,
       outboundPacketsSent: 0,
       inboundBytesReceived: 0,
@@ -463,6 +465,9 @@ export class YaroRtcClient {
         if (r.type === 'media-source' && typeof r.audioLevel === 'number') {
           snap.audioLevel = r.audioLevel;
         }
+        if (r.type === 'transport' && r.iceState) {
+          snap.sendIceState = String(r.iceState);
+        }
       });
     }
     if (this.recvTransport) {
@@ -472,6 +477,9 @@ export class YaroRtcClient {
           snap.inboundBytesReceived += Number(r.bytesReceived ?? 0);
           snap.inboundPacketsReceived += Number(r.packetsReceived ?? 0);
           snap.packetLoss += Number(r.packetsLost ?? 0);
+        }
+        if (r.type === 'transport' && r.iceState) {
+          snap.recvIceState = String(r.iceState);
         }
       });
     }
