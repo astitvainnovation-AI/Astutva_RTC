@@ -2,6 +2,13 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.5.1] - 2026-12-26 (Astitva Panels Security Audit & Hardening)
+
+### Security
+- `services/rtc-admin-api`: Added Redis-backed login brute-force rate limiting (`10/min`), `jti` token revocation + `POST /v1/admin/auth/logout`, and `NODE_ENV === 'production'` guard in `dev-launcher.ts`.
+- `services/rtc-admin-api/src/__tests__/admin-api.test.ts`: Added negative RBAC (`auditor` `403`), secret-redaction, immutable audit-log, logout revocation, and brute-force rate-limit tests.
+- `docs/ASTITVA_RTC_PANELS_SECURITY_AUDIT.md`: Complete security, API authorization matrix, and production-blocker audit report.
+
 ## [0.4.3] - 2026-12-26 (Phase 3.2 — Final Acceptance & Release Freeze)
 
 ### Added

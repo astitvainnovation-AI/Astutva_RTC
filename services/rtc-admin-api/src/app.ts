@@ -30,6 +30,7 @@ export interface AdminActor {
   adminId: string;
   email: string;
   role: AdminRole;
+  jti: string;
 }
 
 export interface BuildAdminApiOptions {
@@ -124,6 +125,28 @@ export async function buildAdminApiApp(
     credentials: true,
   });
 
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-request-id', req.id);
+    const ip = req.ip || 'unknown';
+    const isLogin = req.url.startsWith('/v1/admin/auth/login');
+    const limit = isLogin ? 10 : config.RATE_LIMIT_MAX;
+    const rl = await redis.checkRateLimit(
+      'astitva',
+      isLogin ? 'admin_login' : 'admin_http',
+      ip,
+      limit,
+      config.RATE_LIMIT_WINDOW_MS,
+    );
+    reply.header('x-ratelimit-remaining', String(rl.remaining));
+    if (!rl.allowed) {
+      throw new RTCAppError(
+        RTCErrorCode.RATE_LIMITED,
+        'Too many admin requests; rate limit exceeded',
+        429,
+      );
+    }
+  });
+
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof RTCAppError) {
       return reply.status(err.statusCode).send({
@@ -153,14 +176,19 @@ export async function buildAdminApiApp(
       if (
         typeof payload.sub !== 'string' ||
         typeof payload.email !== 'string' ||
-        typeof payload.role !== 'string'
+        typeof payload.role !== 'string' ||
+        typeof payload.jti !== 'string'
       ) {
         throw new RTCAppError(RTCErrorCode.INVALID_TOKEN, 'Invalid admin token', 401);
+      }
+      if (await redis.isRtcTokenRevoked('astitva', `admin:${payload.jti}`)) {
+        throw new RTCAppError(RTCErrorCode.TOKEN_REVOKED, 'Admin session revoked', 401);
       }
       return {
         adminId: payload.sub,
         email: payload.email,
         role: payload.role as AdminRole,
+        jti: payload.jti,
       };
     } catch (e) {
       if (e instanceof RTCAppError) throw e;
@@ -197,10 +225,12 @@ export async function buildAdminApiApp(
       throw new RTCAppError(RTCErrorCode.INVALID_CREDENTIALS, 'Invalid admin credentials', 401);
     }
 
+    const jti = crypto.randomUUID();
     const key = new TextEncoder().encode(config.JWT_SECRET);
     const accessToken = await new SignJWT({
       email: admin.email,
       role: admin.role,
+      jti,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(admin._id)
@@ -228,6 +258,28 @@ export async function buildAdminApiApp(
       accessToken,
       expiresIn: config.JWT_ACCESS_TTL_SECONDS,
     });
+  });
+
+  app.post('/v1/admin/auth/logout', async (req, reply) => {
+    const actor = await authenticateAdmin(req);
+    await redis.revokeRtcTokenJti(
+      'astitva',
+      `admin:${actor.jti}`,
+      config.JWT_ACCESS_TTL_SECONDS,
+    );
+    await dataStore.appendAuditLog({
+      _id: crypto.randomUUID(),
+      orgId: 'platform',
+      actorId: actor.adminId,
+      actorType: 'admin',
+      action: 'admin.logout',
+      targetType: 'admin_user',
+      targetId: actor.adminId,
+      ip: req.ip,
+      requestId: req.id,
+      createdAt: new Date(),
+    });
+    return reply.status(204).send();
   });
 
   app.get('/v1/admin/overview', async (req, reply) => {

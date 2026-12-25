@@ -6,6 +6,9 @@ import { buildRtcApiApp } from '@yarortc/rtc-api';
 import { buildAdminApiApp, seedDevAdminAndTenant } from './app.js';
 
 async function main(): Promise<void> {
+  if (process.env['NODE_ENV'] === 'production') {
+    throw new Error('dev-launcher must NEVER run in NODE_ENV=production');
+  }
   const config = loadConfig({
     NODE_ENV: 'development',
     RTC_API_PORT: '3201',
