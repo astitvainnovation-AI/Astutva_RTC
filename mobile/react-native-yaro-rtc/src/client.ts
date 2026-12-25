@@ -441,16 +441,21 @@ export class YaroRtcClient {
     const snap: RtcStatsSnapshot = {
       sessionId: this.sessionId,
       connectionState: this.connectionState,
-      sendTransportState: this.sendTransport?.connectionState ?? 'none',
-      recvTransportState: this.recvTransport?.connectionState ?? 'none',
-      sendIceState: 'unknown',
-      recvIceState: 'unknown',
+      sendTransportState: this.sendTransport?.connectionState ?? 'N/A',
+      recvTransportState: this.recvTransport?.connectionState ?? 'N/A',
+      sendIceState: 'N/A',
+      recvIceState: 'N/A',
+      sendDtlsState: 'N/A',
+      recvDtlsState: 'N/A',
       outboundBytesSent: 0,
       outboundPacketsSent: 0,
       inboundBytesReceived: 0,
       inboundPacketsReceived: 0,
       packetLoss: 0,
-      audioLevel: 0,
+      jitterMs: null,
+      rttMs: null,
+      audioLevel: null,
+      audioTrackState: this.localTrack?.readyState ?? 'N/A',
       muted: this.muted,
       audioRoute: this.currentRoute,
     };
@@ -465,8 +470,16 @@ export class YaroRtcClient {
         if (r.type === 'media-source' && typeof r.audioLevel === 'number') {
           snap.audioLevel = r.audioLevel;
         }
-        if (r.type === 'transport' && r.iceState) {
-          snap.sendIceState = String(r.iceState);
+        if (r.type === 'transport') {
+          if (r.iceState) snap.sendIceState = String(r.iceState);
+          if (r.dtlsState) snap.sendDtlsState = String(r.dtlsState);
+        }
+        if (
+          r.type === 'candidate-pair' &&
+          r.state === 'succeeded' &&
+          typeof r.currentRoundTripTime === 'number'
+        ) {
+          snap.rttMs = Number((r.currentRoundTripTime * 1000).toFixed(2));
         }
       });
     }
@@ -477,9 +490,13 @@ export class YaroRtcClient {
           snap.inboundBytesReceived += Number(r.bytesReceived ?? 0);
           snap.inboundPacketsReceived += Number(r.packetsReceived ?? 0);
           snap.packetLoss += Number(r.packetsLost ?? 0);
+          if (typeof r.jitter === 'number') {
+            snap.jitterMs = Number((r.jitter * 1000).toFixed(2));
+          }
         }
-        if (r.type === 'transport' && r.iceState) {
-          snap.recvIceState = String(r.iceState);
+        if (r.type === 'transport') {
+          if (r.iceState) snap.recvIceState = String(r.iceState);
+          if (r.dtlsState) snap.recvDtlsState = String(r.dtlsState);
         }
       });
     }

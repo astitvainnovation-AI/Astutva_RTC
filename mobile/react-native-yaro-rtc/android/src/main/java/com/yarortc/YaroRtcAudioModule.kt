@@ -200,6 +200,13 @@ class YaroRtcAudioModule(private val reactContext: ReactApplicationContext) :
             if (device != null && audioManager.setCommunicationDevice(device)) {
                 return route
             }
+            if (route == "bluetooth") {
+                val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                }
+                if (earpiece != null) audioManager.setCommunicationDevice(earpiece)
+                return "earpiece"
+            }
         }
 
         @Suppress("DEPRECATION")

@@ -40,12 +40,17 @@ export interface RtcStatsSnapshot {
   recvTransportState: string;
   sendIceState: string;
   recvIceState: string;
+  sendDtlsState: string;
+  recvDtlsState: string;
   outboundBytesSent: number;
   outboundPacketsSent: number;
   inboundBytesReceived: number;
   inboundPacketsReceived: number;
   packetLoss: number;
-  audioLevel: number;
+  jitterMs: number | null;
+  rttMs: number | null;
+  audioLevel: number | null;
+  audioTrackState: string;
   muted: boolean;
   audioRoute: AudioRoute;
 }
