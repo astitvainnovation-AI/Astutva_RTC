@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { loadConfig } from '@yarortc/rtc-config';
 import { InMemoryDataStore } from '@yarortc/db-models';
 import { MemoryRedisStateStore } from '@yarortc/redis-state';
@@ -107,7 +108,32 @@ async function main() {
     sfu,
   });
 
+  const cfgServer = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    const url = new URL(req.url || '/', 'http://127.0.0.1:3209');
+    if (url.pathname === '/config') {
+      const uid = url.searchParams.get('uid') === 'device-b' ? 'device-b' : 'device-a';
+      const token = uid === 'device-b' ? tokenDeviceB : tokenDeviceA;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          signalingUrl: `ws://127.0.0.1:${sig.port}`,
+          appId,
+          channelName: 'yaro-android-room',
+          uid,
+          token,
+        }),
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((r) => cfgServer.listen(3209, '127.0.0.1', r));
+
   console.log(`SIGNALING_WS=ws://127.0.0.1:${sig.port}`);
+  console.log(`CONFIG_HTTP=http://127.0.0.1:3209/config?uid=device-a`);
   console.log(`MEDIASOUP_ANNOUNCED_IP=${announcedIp}`);
   console.log(`APP_ID=${appId}`);
   console.log(`CHANNEL=yaro-android-room`);

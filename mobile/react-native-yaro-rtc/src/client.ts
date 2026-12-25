@@ -87,7 +87,11 @@ export class YaroRtcClient {
           const connected = Boolean(ev['connected']);
           const type = String(ev['type'] ?? 'unknown');
           this.emit('networkChanged', { connected, type });
-          if (connected && this.lastJoinParams && this.connectionState !== 'closed') {
+          if (
+            connected &&
+            this.lastJoinParams &&
+            (this.connectionState === 'disconnected' || this.connectionState === 'reconnecting')
+          ) {
             void this.reconnect().catch(() => undefined);
           }
         }),

@@ -30,13 +30,20 @@ export default function App() {
   const clientRef = useRef<YaroRtcClient | null>(null);
 
   const appendLog = (line: string) => {
+    console.log('[YARO_RTC_EVENT]', line);
     setLogs((prev) => [`[${new Date().toLocaleTimeString()}] ${line}`, ...prev.slice(0, 29)]);
   };
 
   useEffect(() => {
     const timer = setInterval(() => {
       if (clientRef.current) {
-        void clientRef.current.getStats().then(setStats).catch(() => undefined);
+        void clientRef.current
+          .getStats()
+          .then((s) => {
+            setStats(s);
+            console.log('[YARO_RTC_STATS]', JSON.stringify(s));
+          })
+          .catch(() => undefined);
       }
     }, 1000);
     return () => {
@@ -44,6 +51,29 @@ export default function App() {
       void clientRef.current?.destroy();
     };
   }, []);
+
+  const loadPreset = async (targetUid: 'device-a' | 'device-b') => {
+    try {
+      const res = await fetch(`http://127.0.0.1:3209/config?uid=${targetUid}`);
+      const cfg = (await res.json()) as {
+        signalingUrl: string;
+        appId: string;
+        channelName: string;
+        uid: string;
+        token: string;
+      };
+      setSignalingUrl(cfg.signalingUrl);
+      setAppId(cfg.appId);
+      setChannelName(cfg.channelName);
+      setUid(cfg.uid);
+      setToken(cfg.token);
+      appendLog(`Loaded config for ${cfg.uid}`);
+    } catch (err) {
+      setUid(targetUid);
+      setSignalingUrl('ws://127.0.0.1:3202');
+      appendLog(`Config fetch failed (${String(err)}); set uid=${targetUid}`);
+    }
+  };
 
   const handleJoin = async () => {
     try {
@@ -82,8 +112,8 @@ export default function App() {
         <Text style={styles.status}>Connection State: {status}</Text>
 
         <View style={styles.row}>
-          <Button title="Preset: Device A" onPress={() => setUid('device-a')} />
-          <Button title="Preset: Device B" onPress={() => setUid('device-b')} />
+          <Button title="Load Device A" onPress={() => void loadPreset('device-a')} />
+          <Button title="Load Device B" onPress={() => void loadPreset('device-b')} />
         </View>
 
         <TextInput style={styles.input} value={signalingUrl} onChangeText={setSignalingUrl} placeholder="Signaling WS URL" />

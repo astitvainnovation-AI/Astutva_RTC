@@ -219,6 +219,9 @@ importers:
       '@babel/core':
         specifier: ^7.25.2
         version: 7.29.21(supports-color@11.0.0)
+      '@babel/plugin-transform-export-namespace-from':
+        specifier: ^7.25.9
+        version: 7.29.17(@babel/core@7.29.21(supports-color@11.0.0))
       '@babel/preset-env':
         specifier: ^7.25.3
         version: 7.29.20(@babel/core@7.29.21(supports-color@11.0.0))(supports-color@11.0.0)
