@@ -6,6 +6,9 @@ const ConfigSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   RTC_API_PORT: z.coerce.number().int().min(1024).max(65535).default(3201),
   RTC_SIGNALING_PORT: z.coerce.number().int().min(1024).max(65535).default(3202),
+  RTC_ADMIN_API_PORT: z.coerce.number().int().min(1024).max(65535).default(3203),
+  DEVELOPER_PORTAL_PORT: z.coerce.number().int().min(1024).max(65535).default(3204),
+  SUPER_ADMIN_PORTAL_PORT: z.coerce.number().int().min(1024).max(65535).default(3205),
   RTC_MEDIA_NODE_PORT: z.coerce.number().int().min(1024).max(65535).default(3211),
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/astitva_rtc_dev'),
   MONGODB_DB_NAME: z.string().min(1).default('astitva_rtc_dev'),
@@ -56,7 +59,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 
   const data = parsed.data;
 
-  for (const port of [data.RTC_API_PORT, data.RTC_SIGNALING_PORT, data.RTC_MEDIA_NODE_PORT]) {
+  for (const port of [
+    data.RTC_API_PORT,
+    data.RTC_SIGNALING_PORT,
+    data.RTC_ADMIN_API_PORT,
+    data.DEVELOPER_PORTAL_PORT,
+    data.SUPER_ADMIN_PORTAL_PORT,
+    data.RTC_MEDIA_NODE_PORT,
+  ]) {
     if (RESERVED_PRODUCTION_PORTS.has(port)) {
       throw new Error(
         `Port ${port} is reserved for existing Yaro production services and cannot be used.`,

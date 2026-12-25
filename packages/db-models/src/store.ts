@@ -90,9 +90,13 @@ export interface DataStore {
   ): Promise<boolean>;
   touchApiKeyLastUsed(keyId: string, at: Date): Promise<void>;
 
-  // Admin Users
+  // Admin Users & Global Admin Queries
   createAdminUser(admin: AdminUserRecord): Promise<AdminUserRecord>;
   findAdminUserByEmail(email: string): Promise<AdminUserRecord | null>;
+  listOrganizations(): Promise<OrganizationRecord[]>;
+  listAllProjects(): Promise<ProjectRecord[]>;
+  listAllAuditLogs(limit?: number): Promise<AuditLogRecord[]>;
+  listActiveRooms(): Promise<RtcRoomRecord[]>;
 
   // Audit Logs (immutable append-only)
   appendAuditLog(log: AuditLogRecord): Promise<AuditLogRecord>;
@@ -413,6 +417,39 @@ export class MongoDataStore implements DataStore {
     return this.db
       .collection<AdminUserRecord>(COLLECTIONS.ADMIN_USERS)
       .findOne({ email: email.toLowerCase() });
+  }
+
+  async listOrganizations(): Promise<OrganizationRecord[]> {
+    return this.db
+      .collection<OrganizationRecord>(COLLECTIONS.ORGANIZATIONS)
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  async listAllProjects(): Promise<ProjectRecord[]> {
+    return this.db
+      .collection<ProjectRecord>(COLLECTIONS.PROJECTS)
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  async listAllAuditLogs(limit = 100): Promise<AuditLogRecord[]> {
+    return this.db
+      .collection<AuditLogRecord>(COLLECTIONS.AUDIT_LOGS)
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray();
+  }
+
+  async listActiveRooms(): Promise<RtcRoomRecord[]> {
+    return this.db
+      .collection<RtcRoomRecord>(COLLECTIONS.RTC_ROOMS)
+      .find({ status: 'active' })
+      .sort({ createdAt: -1 })
+      .toArray();
   }
 
   async appendAuditLog(log: AuditLogRecord): Promise<AuditLogRecord> {
@@ -882,6 +919,32 @@ export class InMemoryDataStore implements DataStore {
       if (a.email === normalized) return { ...a };
     }
     return null;
+  }
+
+  async listOrganizations(): Promise<OrganizationRecord[]> {
+    return [...this.orgs.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((o) => ({ ...o, settings: { ...o.settings } }));
+  }
+
+  async listAllProjects(): Promise<ProjectRecord[]> {
+    return [...this.projects.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((p) => ({ ...p, allowedIps: [...p.allowedIps], limits: { ...p.limits } }));
+  }
+
+  async listAllAuditLogs(limit = 100): Promise<AuditLogRecord[]> {
+    return [...this.auditLogs]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit)
+      .map((l) => ({ ...l }));
+  }
+
+  async listActiveRooms(): Promise<RtcRoomRecord[]> {
+    return [...this.rooms.values()]
+      .filter((r) => r.status === 'active')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((r) => ({ ...r }));
   }
 
   async appendAuditLog(log: AuditLogRecord): Promise<AuditLogRecord> {
