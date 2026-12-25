@@ -295,6 +295,22 @@ export class MediasoupSfuEngine implements SfuEngine {
     };
   }
 
+  async pauseProducer(producerId: string): Promise<void> {
+    const managed = this.producers.get(producerId);
+    if (!managed) {
+      throw new RTCAppError(RTCErrorCode.NOT_FOUND, 'Producer not found', 404);
+    }
+    await managed.producer.pause();
+  }
+
+  async resumeProducer(producerId: string): Promise<void> {
+    const managed = this.producers.get(producerId);
+    if (!managed) {
+      throw new RTCAppError(RTCErrorCode.NOT_FOUND, 'Producer not found', 404);
+    }
+    await managed.producer.resume();
+  }
+
   async closeProducer(producerId: string): Promise<void> {
     const managed = this.producers.get(producerId);
     if (!managed) return;

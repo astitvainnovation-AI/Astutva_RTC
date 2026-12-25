@@ -306,7 +306,16 @@ export async function startSignalingServer(
           throw new RTCAppError(RTCErrorCode.FORBIDDEN, 'Room capacity reached', 403);
         }
 
-        // Handle duplicate UID connection in same room: evict old socket cleanly
+        // Handle duplicate UID or reconnectSessionId: clean up stale session resources first
+        if (payload.reconnectSessionId) {
+          const oldPeer = clientsBySession.get(payload.reconnectSessionId);
+          if (oldPeer && oldPeer !== client) {
+            await cleanupClient(oldPeer);
+            oldPeer.ws.close(4001, 'Replaced by reconnected session');
+          } else {
+            await sfu.closeSessionResources(payload.reconnectSessionId);
+          }
+        }
         for (const [oldSid, peer] of clientsBySession.entries()) {
           if (peer.roomId === room.roomId && peer.uid === payload.uid && peer !== client) {
             await cleanupClient(peer);
@@ -539,6 +548,30 @@ export async function startSignalingServer(
           broadcastToRoom(client.roomId, client.sessionId, 'rtc:producer:close', {
             producerId: payload.producerId,
             sessionId: client.sessionId,
+          });
+          break;
+        }
+        case 'rtc:producer:pause':
+        case 'rtc:producer:resume': {
+          const payload = RtcProducerClosePayloadSchema.parse(env.payload);
+          const paused = env.type === 'rtc:producer:pause';
+          if (paused) {
+            await sfu.pauseProducer(payload.producerId);
+          } else {
+            await sfu.resumeProducer(payload.producerId);
+          }
+          const out = sendEnvelope(
+            client.ws,
+            'rtc:producer:state',
+            env.requestId,
+            client.sessionId,
+            { producerId: payload.producerId, uid: client.uid, paused },
+          );
+          client.processedRequests.set(env.requestId, out);
+          broadcastToRoom(client.roomId, client.sessionId, 'rtc:producer:state', {
+            producerId: payload.producerId,
+            uid: client.uid,
+            paused,
           });
           break;
         }

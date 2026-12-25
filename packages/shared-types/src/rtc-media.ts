@@ -142,6 +142,9 @@ export type SignalingEventType =
   | 'rtc:consumer:create'
   | 'rtc:consumer:created'
   | 'rtc:producer:close'
+  | 'rtc:producer:pause'
+  | 'rtc:producer:resume'
+  | 'rtc:producer:state'
   | 'rtc:participant:joined'
   | 'rtc:participant:left'
   | 'rtc:quality:report'
@@ -172,6 +175,9 @@ export const SignalingEnvelopeSchema = z.object({
     'rtc:consumer:create',
     'rtc:consumer:created',
     'rtc:producer:close',
+    'rtc:producer:pause',
+    'rtc:producer:resume',
+    'rtc:producer:state',
     'rtc:participant:joined',
     'rtc:participant:left',
     'rtc:quality:report',

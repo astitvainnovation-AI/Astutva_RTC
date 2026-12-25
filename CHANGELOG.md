@@ -2,6 +2,13 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.4.0] - 2026-12-25 (Phase 3 — React Native Android SDK & Native Module)
+
+### Added
+- `mobile/react-native-yaro-rtc`: TypeScript RTC SDK (`YaroRtcClient`, `initialize`, `createClient`, `joinRoom`, `leaveRoom`, `muteAudio`, `unmuteAudio`, `setAudioRoute`, `reconnect`, `getStats`, `destroy`) and Android Kotlin native module (`YaroRtcAudioModule.kt`, `YaroRtcPackage.kt`, `build.gradle`, `AndroidManifest.xml`).
+- `packages/shared-types`, `packages/sfu-core`, `services/rtc-signaling`: Added `rtc:producer:pause`/`resume`/`state` mute synchronization and `reconnectSessionId` resource deduplication.
+- `docs/PHASE_3_REACT_NATIVE_ANDROID.md`: Phase 3 architecture, native dependencies, and physical-device verification checklist.
+
 ## [0.3.1] - 2026-12-25 (Phase 2 — Two-Client WebRTC Audio E2E Verification)
 
 ### Fixed

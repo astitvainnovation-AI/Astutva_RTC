@@ -63,6 +63,8 @@ export interface SfuEngine {
     kind: MediaKind,
     rtpParameters: Record<string, unknown>,
   ): Promise<SfuProducerInfo>;
+  pauseProducer(producerId: string): Promise<void>;
+  resumeProducer(producerId: string): Promise<void>;
   closeProducer(producerId: string): Promise<void>;
   createConsumer(
     roomId: string,
