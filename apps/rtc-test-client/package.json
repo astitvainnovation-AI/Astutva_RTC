@@ -6,6 +6,7 @@
   "scripts": {
     "build": "esbuild src/client.ts --bundle --format=esm --outfile=dist/client.js --sourcemap",
     "start": "node dev-harness.mjs",
+    "verify:e2e": "node verify-audio-e2e.mjs",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
@@ -17,5 +18,8 @@
     "@yarortc/shared-crypto": "workspace:*",
     "esbuild": "^0.28.2",
     "mediasoup-client": "^3.7.16"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.1"
   }
 }

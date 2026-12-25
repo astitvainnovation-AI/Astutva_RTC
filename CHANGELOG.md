@@ -2,6 +2,14 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.3.1] - 2026-12-25 (Phase 2 — Two-Client WebRTC Audio E2E Verification)
+
+### Fixed
+- `apps/rtc-test-client/src/client.ts`: Queued incoming `rtc:producer:created` notifications in `pendingProducers` until `recvTransport` is initialized, fixing a join-race condition when two peers join simultaneously.
+
+### Verified
+- `apps/rtc-test-client/verify-audio-e2e.mjs`: Verified real two-way Opus RTP packet exchange between two independent headless Chrome instances through `mediasoup-worker` and `rtc-signaling` (`3202`), including mute/unmute, reconnection, mic denial/unavailable error handling, invalid token rejection, audience publish rejection, and full room cleanup.
+
 ## [0.3.0] - 2026-12-25 (Phase 2 — Core RTC Media Infrastructure)
 
 ### Added

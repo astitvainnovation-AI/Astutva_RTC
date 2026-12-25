@@ -22,8 +22,16 @@ let sessionId = '';
 let device: Device | null = null;
 let sendTransport: msTypes.Transport | null = null;
 let recvTransport: msTypes.Transport | null = null;
+let localProducer: msTypes.Producer | null = null;
+let localTrack: MediaStreamTrack | null = null;
 let statsTimer: number | null = null;
-const pending = new Map<string, { resolve: (v: SignalingMsg) => void; reject: (e: Error) => void }>();
+let isMuted = false;
+const pendingProducers: string[] = [];
+
+const pending = new Map<
+  string,
+  { resolve: (v: SignalingMsg) => void; reject: (e: Error) => void }
+>();
 
 function sendRequest(type: string, payload: Record<string, unknown>): Promise<SignalingMsg> {
   return new Promise((resolve, reject) => {
@@ -53,7 +61,12 @@ function sendRequest(type: string, payload: Record<string, unknown>): Promise<Si
 }
 
 async function consumeProducer(producerId: string) {
-  if (!device || !recvTransport) return;
+  if (!device || !recvTransport) {
+    if (!pendingProducers.includes(producerId)) {
+      pendingProducers.push(producerId);
+    }
+    return;
+  }
   const res = await sendRequest('rtc:consumer:create', {
     transportId: recvTransport.id,
     producerId,
@@ -77,7 +90,61 @@ async function consumeProducer(producerId: string) {
   log(`Consuming remote ${p.kind} producer ${p.producerId}`);
 }
 
-async function joinAndPublish() {
+async function collectStats() {
+  const out: Record<string, unknown> = {
+    sessionId,
+    muted: isMuted,
+    sendState: sendTransport?.connectionState ?? 'none',
+    recvState: recvTransport?.connectionState ?? 'none',
+    sendIceState: 'unknown',
+    recvIceState: 'unknown',
+    outboundBytesSent: 0,
+    outboundPacketsSent: 0,
+    inboundBytesReceived: 0,
+    inboundPacketsReceived: 0,
+    packetLoss: 0,
+    audioLevel: 0,
+  };
+
+  if (sendTransport) {
+    const s = await sendTransport.getStats();
+    s.forEach((report) => {
+      if (report.type === 'outbound-rtp') {
+        out['outboundBytesSent'] = report.bytesSent ?? 0;
+        out['outboundPacketsSent'] = report.packetsSent ?? 0;
+      }
+      if (report.type === 'media-source' && report.kind === 'audio') {
+        if (typeof report.audioLevel === 'number') {
+          out['audioLevel'] = report.audioLevel;
+        }
+      }
+      if (report.type === 'transport' && report.iceState) {
+        out['sendIceState'] = report.iceState;
+      }
+    });
+  }
+
+  if (recvTransport) {
+    const s = await recvTransport.getStats();
+    s.forEach((report) => {
+      if (report.type === 'inbound-rtp') {
+        out['inboundBytesReceived'] = report.bytesReceived ?? 0;
+        out['inboundPacketsReceived'] = report.packetsReceived ?? 0;
+        out['packetLoss'] = report.packetsLost ?? 0;
+        if (typeof report.audioLevel === 'number') {
+          out['audioLevel'] = report.audioLevel;
+        }
+      }
+      if (report.type === 'transport' && report.iceState) {
+        out['recvIceState'] = report.iceState;
+      }
+    });
+  }
+
+  statsEl.textContent = JSON.stringify(out, null, 2);
+}
+
+async function joinAndPublish(opts?: { reconnect?: boolean; subscribeOnly?: boolean }) {
   const wsUrl = (document.getElementById('wsUrl') as HTMLInputElement).value;
   const appId = (document.getElementById('appId') as HTMLInputElement).value;
   const channelName = (document.getElementById('channel') as HTMLInputElement).value;
@@ -112,7 +179,13 @@ async function joinAndPublish() {
     }
   };
 
-  const joined = await sendRequest('rtc:join', { appId, channelName, uid, token });
+  const joined = await sendRequest('rtc:join', {
+    appId,
+    channelName,
+    uid,
+    token,
+    ...(opts?.reconnect && sessionId ? { reconnectSessionId: sessionId } : {}),
+  });
   sessionId = joined.sessionId;
   log(`Joined room as ${uid} (session: ${sessionId})`);
 
@@ -169,52 +242,54 @@ async function joinAndPublish() {
       .catch(errback);
   });
 
-  // Generate real WebAudio Opus track (works with or without physical mic)
-  const audioCtx = new AudioContext();
-  const osc = audioCtx.createOscillator();
-  osc.frequency.value = 440;
-  const dst = audioCtx.createMediaStreamDestination();
-  osc.connect(dst);
-  osc.start();
-  const track = dst.stream.getAudioTracks()[0]!;
-  const producer = await sendTransport.produce({ track });
-  log(`Publishing audio producer ${producer.id}`);
+  if (!opts?.subscribeOnly) {
+    // Request real microphone stream via getUserMedia
+    const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    localTrack = micStream.getAudioTracks()[0]!;
+    localProducer = await sendTransport.produce({ track: localTrack });
+    log(`Publishing microphone audio producer ${localProducer.id}`);
+  }
 
-  // Consume any existing producers
   const existing = (joined.payload['producers'] as Array<{ producerId: string }>) ?? [];
   for (const p of existing) {
     await consumeProducer(p.producerId);
   }
+  while (pendingProducers.length > 0) {
+    const nextPid = pendingProducers.shift()!;
+    await consumeProducer(nextPid);
+  }
 
-  statsTimer = window.setInterval(async () => {
-    const out: Record<string, unknown> = {
-      sendState: sendTransport?.connectionState,
-      recvState: recvTransport?.connectionState,
-    };
-    if (sendTransport) {
-      const s = await sendTransport.getStats();
-      s.forEach((report) => {
-        if (report.type === 'outbound-rtp') {
-          out['outboundBytesSent'] = report.bytesSent;
-          out['outboundPacketsSent'] = report.packetsSent;
-        }
-      });
-    }
-    if (recvTransport) {
-      const s = await recvTransport.getStats();
-      s.forEach((report) => {
-        if (report.type === 'inbound-rtp') {
-          out['inboundBytesReceived'] = report.bytesReceived;
-          out['inboundPacketsReceived'] = report.packetsReceived;
-        }
-      });
-    }
-    statsEl.textContent = JSON.stringify(out, null, 2);
-  }, 1000);
+  if (statsTimer) clearInterval(statsTimer);
+  statsTimer = window.setInterval(() => {
+    void collectStats();
+  }, 500);
 }
 
 document.getElementById('joinBtn')!.addEventListener('click', () => {
   void joinAndPublish().catch((e) => log(`Error: ${String(e)}`));
+});
+
+document.getElementById('muteBtn')!.addEventListener('click', () => {
+  if (!localProducer || !localTrack) return;
+  isMuted = !isMuted;
+  localTrack.enabled = !isMuted;
+  if (isMuted) {
+    localProducer.pause();
+    log('Microphone muted');
+  } else {
+    localProducer.resume();
+    log('Microphone unmuted');
+  }
+  void collectStats();
+});
+
+document.getElementById('reconnectBtn')!.addEventListener('click', async () => {
+  if (statsTimer) clearInterval(statsTimer);
+  ws?.close();
+  sendTransport?.close();
+  recvTransport?.close();
+  log('Disconnected; reconnecting...');
+  await joinAndPublish({ reconnect: true });
 });
 
 document.getElementById('leaveBtn')!.addEventListener('click', async () => {
@@ -223,6 +298,7 @@ document.getElementById('leaveBtn')!.addEventListener('click', async () => {
     await sendRequest('rtc:leave', {}).catch(() => undefined);
     ws.close();
   }
+  localTrack?.stop();
   sendTransport?.close();
   recvTransport?.close();
   log('Left room cleanly');
