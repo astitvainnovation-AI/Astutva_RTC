@@ -2,6 +2,11 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.4.3] - 2026-12-26 (Phase 3.2 — Final Acceptance & Release Freeze)
+
+### Added
+- `docs/PHASE_3_2_FINAL_ACCEPTANCE.md`: Final Phase 3.2 acceptance record covering physical two-device audio (`I2011` Android 13 + `RMX3940` Android 16), WebRTC RTP telemetry, APK SHA256, and pending items.
+
 ## [0.4.2] - 2026-12-25 (Phase 3.2 — Device Readiness & Phase 4 Technical Design)
 
 ### Added
