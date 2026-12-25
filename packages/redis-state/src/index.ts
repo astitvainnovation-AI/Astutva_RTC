@@ -16,6 +16,31 @@ export interface RateLimitResult {
   resetAtMs: number;
 }
 
+export interface RoomRedisState {
+  roomId: string;
+  projectId: string;
+  channelName: string;
+  nodeId: string;
+  routerId: string;
+  createdAtMs: number;
+}
+
+export interface ParticipantRedisState {
+  sessionId: string;
+  uid: string;
+  role: string;
+  joinedAtMs: number;
+}
+
+export interface NodeHeartbeatState {
+  nodeId: string;
+  status: string;
+  cpuPercent: number;
+  memoryUsedMb: number;
+  activeRooms: number;
+  updatedAtMs: number;
+}
+
 export function buildRedisKey(
   namespace: TenantNamespace,
   category: string,
@@ -72,6 +97,45 @@ export interface RedisStateStore {
     limit: number,
     windowMs: number,
   ): Promise<RateLimitResult>;
+
+  // Phase 2: Room, Participant & Node Heartbeat State
+  saveRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+    state: RoomRedisState,
+    ttlSeconds?: number,
+  ): Promise<void>;
+  getRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<RoomRedisState | null>;
+  deleteRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<void>;
+  upsertParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    state: ParticipantRedisState,
+  ): Promise<void>;
+  removeParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    sessionId: string,
+  ): Promise<void>;
+  listRoomParticipants(
+    namespace: TenantNamespace,
+    roomId: string,
+  ): Promise<ParticipantRedisState[]>;
+  saveNodeHeartbeat(
+    nodeId: string,
+    heartbeat: NodeHeartbeatState,
+    ttlSeconds?: number,
+  ): Promise<void>;
+  getNodeHeartbeat(nodeId: string): Promise<NodeHeartbeatState | null>;
 }
 
 /**
@@ -185,6 +249,78 @@ export class IoRedisStateStore implements RedisStateStore {
       remaining: Math.max(0, limit - count),
       resetAtMs,
     };
+  }
+
+  async saveRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+    state: RoomRedisState,
+    ttlSeconds = 86400,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    await this.client.set(key, JSON.stringify(state), 'EX', ttlSeconds);
+  }
+
+  async getRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<RoomRedisState | null> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    const raw = await this.client.get(key);
+    return raw ? (JSON.parse(raw) as RoomRedisState) : null;
+  }
+
+  async deleteRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    await this.client.del(key);
+  }
+
+  async upsertParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    state: ParticipantRedisState,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    await this.client.hset(key, state.sessionId, JSON.stringify(state));
+  }
+
+  async removeParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    sessionId: string,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    await this.client.hdel(key, sessionId);
+  }
+
+  async listRoomParticipants(
+    namespace: TenantNamespace,
+    roomId: string,
+  ): Promise<ParticipantRedisState[]> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    const map = await this.client.hgetall(key);
+    return Object.values(map).map((v) => JSON.parse(v) as ParticipantRedisState);
+  }
+
+  async saveNodeHeartbeat(
+    nodeId: string,
+    heartbeat: NodeHeartbeatState,
+    ttlSeconds = 15,
+  ): Promise<void> {
+    const key = buildRedisKey('astitva', 'node', 'heartbeat', nodeId);
+    await this.client.set(key, JSON.stringify(heartbeat), 'EX', ttlSeconds);
+  }
+
+  async getNodeHeartbeat(nodeId: string): Promise<NodeHeartbeatState | null> {
+    const key = buildRedisKey('astitva', 'node', 'heartbeat', nodeId);
+    const raw = await this.client.get(key);
+    return raw ? (JSON.parse(raw) as NodeHeartbeatState) : null;
   }
 }
 
@@ -304,5 +440,98 @@ export class MemoryRedisStateStore implements RedisStateStore {
       remaining: Math.max(0, limit - nextCount),
       resetAtMs: existing.expiresAtMs,
     };
+  }
+
+  async saveRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+    state: RoomRedisState,
+    ttlSeconds = 86400,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    this.store.set(key, {
+      value: JSON.stringify(state),
+      expiresAtMs: Date.now() + ttlSeconds * 1000,
+    });
+  }
+
+  async getRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<RoomRedisState | null> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    const raw = this.getValid(key);
+    return raw ? (JSON.parse(raw) as RoomRedisState) : null;
+  }
+
+  async deleteRoomState(
+    namespace: TenantNamespace,
+    projectId: string,
+    channelName: string,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'room', projectId, channelName);
+    this.store.delete(key);
+  }
+
+  async upsertParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    state: ParticipantRedisState,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    const existing = this.getValid(key);
+    const map = existing ? (JSON.parse(existing) as Record<string, ParticipantRedisState>) : {};
+    map[state.sessionId] = state;
+    this.store.set(key, {
+      value: JSON.stringify(map),
+      expiresAtMs: Date.now() + 86400 * 1000,
+    });
+  }
+
+  async removeParticipantState(
+    namespace: TenantNamespace,
+    roomId: string,
+    sessionId: string,
+  ): Promise<void> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    const existing = this.getValid(key);
+    if (!existing) return;
+    const map = JSON.parse(existing) as Record<string, ParticipantRedisState>;
+    delete map[sessionId];
+    this.store.set(key, {
+      value: JSON.stringify(map),
+      expiresAtMs: Date.now() + 86400 * 1000,
+    });
+  }
+
+  async listRoomParticipants(
+    namespace: TenantNamespace,
+    roomId: string,
+  ): Promise<ParticipantRedisState[]> {
+    const key = buildRedisKey(namespace, 'participants', roomId);
+    const existing = this.getValid(key);
+    if (!existing) return [];
+    const map = JSON.parse(existing) as Record<string, ParticipantRedisState>;
+    return Object.values(map);
+  }
+
+  async saveNodeHeartbeat(
+    nodeId: string,
+    heartbeat: NodeHeartbeatState,
+    ttlSeconds = 15,
+  ): Promise<void> {
+    const key = buildRedisKey('astitva', 'node', 'heartbeat', nodeId);
+    this.store.set(key, {
+      value: JSON.stringify(heartbeat),
+      expiresAtMs: Date.now() + ttlSeconds * 1000,
+    });
+  }
+
+  async getNodeHeartbeat(nodeId: string): Promise<NodeHeartbeatState | null> {
+    const key = buildRedisKey('astitva', 'node', 'heartbeat', nodeId);
+    const raw = this.getValid(key);
+    return raw ? (JSON.parse(raw) as NodeHeartbeatState) : null;
   }
 }

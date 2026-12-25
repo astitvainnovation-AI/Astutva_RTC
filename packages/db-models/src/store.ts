@@ -5,11 +5,20 @@ import {
   type AdminUserRecord,
   type ApiKeyRecord,
   type AuditLogRecord,
+  type NodeStatus,
   type OrgRole,
   type OrganizationMemberRecord,
   type OrganizationRecord,
   type ProjectCredentialRecord,
   type ProjectRecord,
+  type RtcConsumerRecord,
+  type RtcNodeRecord,
+  type RtcParticipantRecord,
+  type RtcProducerRecord,
+  type RtcQualityStatRecord,
+  type RtcRoomRecord,
+  type RtcSessionRecord,
+  type RtcWorkerRecord,
   type UserRecord,
 } from '@yarortc/shared-types';
 import { COLLECTIONS } from './collections.js';
@@ -26,7 +35,10 @@ export interface DataStore {
   createOrganization(org: OrganizationRecord): Promise<OrganizationRecord>;
   findOrganizationById(orgId: string): Promise<OrganizationRecord | null>;
   findOrganizationBySlug(slug: string): Promise<OrganizationRecord | null>;
-  updateOrganization(orgId: string, patch: Partial<Pick<OrganizationRecord, 'name' | 'status' | 'updatedAt'>>): Promise<OrganizationRecord | null>;
+  updateOrganization(
+    orgId: string,
+    patch: Partial<Pick<OrganizationRecord, 'name' | 'status' | 'updatedAt'>>,
+  ): Promise<OrganizationRecord | null>;
 
   // Organization Members (org-scoped)
   addOrganizationMember(member: OrganizationMemberRecord): Promise<OrganizationMemberRecord>;
@@ -34,7 +46,11 @@ export interface DataStore {
   findMemberById(orgId: string, memberId: string): Promise<OrganizationMemberRecord | null>;
   listMembershipsByUser(userId: string): Promise<OrganizationMemberRecord[]>;
   listOrganizationMembers(orgId: string): Promise<OrganizationMemberRecord[]>;
-  updateMemberRole(orgId: string, memberId: string, role: OrgRole): Promise<OrganizationMemberRecord | null>;
+  updateMemberRole(
+    orgId: string,
+    memberId: string,
+    role: OrgRole,
+  ): Promise<OrganizationMemberRecord | null>;
   removeMember(orgId: string, memberId: string): Promise<boolean>;
 
   // Projects (strictly org-scoped)
@@ -45,7 +61,9 @@ export interface DataStore {
   updateProject(
     orgId: string,
     projectId: string,
-    patch: Partial<Pick<ProjectRecord, 'name' | 'description' | 'status' | 'allowedIps' | 'updatedAt'>>,
+    patch: Partial<
+      Pick<ProjectRecord, 'name' | 'description' | 'status' | 'allowedIps' | 'updatedAt'>
+    >,
   ): Promise<ProjectRecord | null>;
   deleteProject(orgId: string, projectId: string): Promise<boolean>;
 
@@ -54,13 +72,22 @@ export interface DataStore {
   getActiveCredential(orgId: string, projectId: string): Promise<ProjectCredentialRecord | null>;
   getActiveCredentialByAppId(appId: string): Promise<ProjectCredentialRecord | null>;
   getLatestCredentialVersion(orgId: string, projectId: string): Promise<number>;
-  markActiveCredentialsRotated(orgId: string, projectId: string, rotatedAt: Date): Promise<void>;
+  markActiveCredentialsRotated(
+    orgId: string,
+    projectId: string,
+    rotatedAt: Date,
+  ): Promise<void>;
 
   // API Keys (strictly org-scoped)
   createApiKey(key: ApiKeyRecord): Promise<ApiKeyRecord>;
   listApiKeys(orgId: string, projectId: string): Promise<ApiKeyRecord[]>;
   findApiKeyByHash(keyHash: string): Promise<ApiKeyRecord | null>;
-  revokeApiKey(orgId: string, projectId: string, keyId: string, revokedAt: Date): Promise<boolean>;
+  revokeApiKey(
+    orgId: string,
+    projectId: string,
+    keyId: string,
+    revokedAt: Date,
+  ): Promise<boolean>;
   touchApiKeyLastUsed(keyId: string, at: Date): Promise<void>;
 
   // Admin Users
@@ -70,6 +97,37 @@ export interface DataStore {
   // Audit Logs (immutable append-only)
   appendAuditLog(log: AuditLogRecord): Promise<AuditLogRecord>;
   listAuditLogs(orgId: string, limit?: number): Promise<AuditLogRecord[]>;
+
+  // Phase 2: RTC Nodes, Workers, Rooms, Sessions, Participants, Producers, Consumers, Quality
+  upsertRtcNode(node: RtcNodeRecord): Promise<RtcNodeRecord>;
+  findRtcNode(nodeId: string): Promise<RtcNodeRecord | null>;
+  updateRtcNodeStatus(nodeId: string, status: NodeStatus): Promise<RtcNodeRecord | null>;
+  listRtcNodes(): Promise<RtcNodeRecord[]>;
+  upsertRtcWorker(worker: RtcWorkerRecord): Promise<RtcWorkerRecord>;
+  listRtcWorkers(nodeId?: string): Promise<RtcWorkerRecord[]>;
+
+  createRtcRoom(room: RtcRoomRecord): Promise<RtcRoomRecord>;
+  findActiveRoom(projectId: string, channelName: string): Promise<RtcRoomRecord | null>;
+  findRoomById(roomId: string): Promise<RtcRoomRecord | null>;
+  closeRtcRoom(roomId: string, closedAt: Date): Promise<void>;
+
+  createRtcSession(session: RtcSessionRecord): Promise<RtcSessionRecord>;
+  findRtcSession(sessionId: string): Promise<RtcSessionRecord | null>;
+  closeRtcSession(sessionId: string, disconnectedAt: Date): Promise<void>;
+
+  upsertRtcParticipant(participant: RtcParticipantRecord): Promise<RtcParticipantRecord>;
+  markParticipantDisconnected(participantId: string, leftAt: Date): Promise<void>;
+  listActiveParticipants(roomId: string): Promise<RtcParticipantRecord[]>;
+
+  createRtcProducer(producer: RtcProducerRecord): Promise<RtcProducerRecord>;
+  closeRtcProducer(producerId: string, closedAt: Date): Promise<void>;
+  listActiveProducers(roomId: string): Promise<RtcProducerRecord[]>;
+
+  createRtcConsumer(consumer: RtcConsumerRecord): Promise<RtcConsumerRecord>;
+  closeRtcConsumer(consumerId: string, closedAt: Date): Promise<void>;
+
+  appendQualityStat(stat: RtcQualityStatRecord): Promise<RtcQualityStatRecord>;
+  listQualityStats(roomId: string, limit?: number): Promise<RtcQualityStatRecord[]>;
 }
 
 export class MongoDataStore implements DataStore {
@@ -370,11 +428,151 @@ export class MongoDataStore implements DataStore {
       .limit(limit)
       .toArray();
   }
+
+  // Phase 2 implementations
+  async upsertRtcNode(node: RtcNodeRecord): Promise<RtcNodeRecord> {
+    await this.db
+      .collection<RtcNodeRecord>(COLLECTIONS.RTC_NODES)
+      .updateOne({ nodeId: node.nodeId }, { $set: node }, { upsert: true });
+    return node;
+  }
+
+  async findRtcNode(nodeId: string): Promise<RtcNodeRecord | null> {
+    return this.db.collection<RtcNodeRecord>(COLLECTIONS.RTC_NODES).findOne({ nodeId });
+  }
+
+  async updateRtcNodeStatus(nodeId: string, status: NodeStatus): Promise<RtcNodeRecord | null> {
+    return this.db
+      .collection<RtcNodeRecord>(COLLECTIONS.RTC_NODES)
+      .findOneAndUpdate(
+        { nodeId },
+        { $set: { status, updatedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+  }
+
+  async listRtcNodes(): Promise<RtcNodeRecord[]> {
+    return this.db.collection<RtcNodeRecord>(COLLECTIONS.RTC_NODES).find({}).toArray();
+  }
+
+  async upsertRtcWorker(worker: RtcWorkerRecord): Promise<RtcWorkerRecord> {
+    await this.db
+      .collection<RtcWorkerRecord>(COLLECTIONS.RTC_WORKERS)
+      .updateOne({ workerId: worker.workerId }, { $set: worker }, { upsert: true });
+    return worker;
+  }
+
+  async listRtcWorkers(nodeId?: string): Promise<RtcWorkerRecord[]> {
+    return this.db
+      .collection<RtcWorkerRecord>(COLLECTIONS.RTC_WORKERS)
+      .find(nodeId ? { nodeId } : {})
+      .toArray();
+  }
+
+  async createRtcRoom(room: RtcRoomRecord): Promise<RtcRoomRecord> {
+    await this.db.collection<RtcRoomRecord>(COLLECTIONS.RTC_ROOMS).insertOne(room);
+    return room;
+  }
+
+  async findActiveRoom(projectId: string, channelName: string): Promise<RtcRoomRecord | null> {
+    return this.db
+      .collection<RtcRoomRecord>(COLLECTIONS.RTC_ROOMS)
+      .findOne({ projectId, channelName, status: 'active' });
+  }
+
+  async findRoomById(roomId: string): Promise<RtcRoomRecord | null> {
+    return this.db.collection<RtcRoomRecord>(COLLECTIONS.RTC_ROOMS).findOne({ roomId });
+  }
+
+  async closeRtcRoom(roomId: string, closedAt: Date): Promise<void> {
+    await this.db
+      .collection<RtcRoomRecord>(COLLECTIONS.RTC_ROOMS)
+      .updateOne({ roomId }, { $set: { status: 'closed', closedAt } });
+  }
+
+  async createRtcSession(session: RtcSessionRecord): Promise<RtcSessionRecord> {
+    await this.db.collection<RtcSessionRecord>(COLLECTIONS.RTC_SESSIONS).insertOne(session);
+    return session;
+  }
+
+  async findRtcSession(sessionId: string): Promise<RtcSessionRecord | null> {
+    return this.db.collection<RtcSessionRecord>(COLLECTIONS.RTC_SESSIONS).findOne({ sessionId });
+  }
+
+  async closeRtcSession(sessionId: string, disconnectedAt: Date): Promise<void> {
+    await this.db
+      .collection<RtcSessionRecord>(COLLECTIONS.RTC_SESSIONS)
+      .updateOne({ sessionId }, { $set: { disconnectedAt } });
+  }
+
+  async upsertRtcParticipant(participant: RtcParticipantRecord): Promise<RtcParticipantRecord> {
+    await this.db
+      .collection<RtcParticipantRecord>(COLLECTIONS.RTC_PARTICIPANTS)
+      .updateOne(
+        { participantId: participant.participantId },
+        { $set: participant },
+        { upsert: true },
+      );
+    return participant;
+  }
+
+  async markParticipantDisconnected(participantId: string, leftAt: Date): Promise<void> {
+    await this.db
+      .collection<RtcParticipantRecord>(COLLECTIONS.RTC_PARTICIPANTS)
+      .updateOne({ participantId }, { $set: { status: 'disconnected', leftAt } });
+  }
+
+  async listActiveParticipants(roomId: string): Promise<RtcParticipantRecord[]> {
+    return this.db
+      .collection<RtcParticipantRecord>(COLLECTIONS.RTC_PARTICIPANTS)
+      .find({ roomId, status: 'connected' })
+      .toArray();
+  }
+
+  async createRtcProducer(producer: RtcProducerRecord): Promise<RtcProducerRecord> {
+    await this.db.collection<RtcProducerRecord>(COLLECTIONS.RTC_PRODUCERS).insertOne(producer);
+    return producer;
+  }
+
+  async closeRtcProducer(producerId: string, closedAt: Date): Promise<void> {
+    await this.db
+      .collection<RtcProducerRecord>(COLLECTIONS.RTC_PRODUCERS)
+      .updateOne({ producerId }, { $set: { closedAt } });
+  }
+
+  async listActiveProducers(roomId: string): Promise<RtcProducerRecord[]> {
+    return this.db
+      .collection<RtcProducerRecord>(COLLECTIONS.RTC_PRODUCERS)
+      .find({ roomId, closedAt: { $exists: false } })
+      .toArray();
+  }
+
+  async createRtcConsumer(consumer: RtcConsumerRecord): Promise<RtcConsumerRecord> {
+    await this.db.collection<RtcConsumerRecord>(COLLECTIONS.RTC_CONSUMERS).insertOne(consumer);
+    return consumer;
+  }
+
+  async closeRtcConsumer(consumerId: string, closedAt: Date): Promise<void> {
+    await this.db
+      .collection<RtcConsumerRecord>(COLLECTIONS.RTC_CONSUMERS)
+      .updateOne({ consumerId }, { $set: { closedAt } });
+  }
+
+  async appendQualityStat(stat: RtcQualityStatRecord): Promise<RtcQualityStatRecord> {
+    await this.db.collection<RtcQualityStatRecord>(COLLECTIONS.RTC_QUALITY_STATS).insertOne(stat);
+    return stat;
+  }
+
+  async listQualityStats(roomId: string, limit = 100): Promise<RtcQualityStatRecord[]> {
+    return this.db
+      .collection<RtcQualityStatRecord>(COLLECTIONS.RTC_QUALITY_STATS)
+      .find({ roomId })
+      .sort({ recordedAt: -1 })
+      .limit(limit)
+      .toArray();
+  }
 }
 
-/**
- * In-memory DataStore enforcing identical unique constraints and orgId scoping for isolated tests.
- */
 export class InMemoryDataStore implements DataStore {
   private readonly users = new Map<string, UserRecord>();
   private readonly orgs = new Map<string, OrganizationRecord>();
@@ -384,6 +582,14 @@ export class InMemoryDataStore implements DataStore {
   private readonly apiKeys = new Map<string, ApiKeyRecord>();
   private readonly admins = new Map<string, AdminUserRecord>();
   private readonly auditLogs: AuditLogRecord[] = [];
+  private readonly nodes = new Map<string, RtcNodeRecord>();
+  private readonly workers = new Map<string, RtcWorkerRecord>();
+  private readonly rooms = new Map<string, RtcRoomRecord>();
+  private readonly sessions = new Map<string, RtcSessionRecord>();
+  private readonly participants = new Map<string, RtcParticipantRecord>();
+  private readonly producers = new Map<string, RtcProducerRecord>();
+  private readonly consumers = new Map<string, RtcConsumerRecord>();
+  private readonly qualityStats: RtcQualityStatRecord[] = [];
 
   async ping(): Promise<boolean> {
     return true;
@@ -690,5 +896,147 @@ export class InMemoryDataStore implements DataStore {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)
       .map((l) => ({ ...l }));
+  }
+
+  // Phase 2 implementations
+  async upsertRtcNode(node: RtcNodeRecord): Promise<RtcNodeRecord> {
+    const copy = { ...node };
+    this.nodes.set(copy.nodeId, copy);
+    return copy;
+  }
+
+  async findRtcNode(nodeId: string): Promise<RtcNodeRecord | null> {
+    const n = this.nodes.get(nodeId);
+    return n ? { ...n } : null;
+  }
+
+  async updateRtcNodeStatus(nodeId: string, status: NodeStatus): Promise<RtcNodeRecord | null> {
+    const n = this.nodes.get(nodeId);
+    if (!n) return null;
+    n.status = status;
+    n.updatedAt = new Date();
+    return { ...n };
+  }
+
+  async listRtcNodes(): Promise<RtcNodeRecord[]> {
+    return [...this.nodes.values()].map((n) => ({ ...n }));
+  }
+
+  async upsertRtcWorker(worker: RtcWorkerRecord): Promise<RtcWorkerRecord> {
+    const copy = { ...worker };
+    this.workers.set(copy.workerId, copy);
+    return copy;
+  }
+
+  async listRtcWorkers(nodeId?: string): Promise<RtcWorkerRecord[]> {
+    return [...this.workers.values()]
+      .filter((w) => !nodeId || w.nodeId === nodeId)
+      .map((w) => ({ ...w }));
+  }
+
+  async createRtcRoom(room: RtcRoomRecord): Promise<RtcRoomRecord> {
+    const copy = { ...room };
+    this.rooms.set(copy.roomId, copy);
+    return copy;
+  }
+
+  async findActiveRoom(projectId: string, channelName: string): Promise<RtcRoomRecord | null> {
+    for (const r of this.rooms.values()) {
+      if (r.projectId === projectId && r.channelName === channelName && r.status === 'active') {
+        return { ...r };
+      }
+    }
+    return null;
+  }
+
+  async findRoomById(roomId: string): Promise<RtcRoomRecord | null> {
+    const r = this.rooms.get(roomId);
+    return r ? { ...r } : null;
+  }
+
+  async closeRtcRoom(roomId: string, closedAt: Date): Promise<void> {
+    const r = this.rooms.get(roomId);
+    if (r) {
+      r.status = 'closed';
+      r.closedAt = closedAt;
+    }
+  }
+
+  async createRtcSession(session: RtcSessionRecord): Promise<RtcSessionRecord> {
+    const copy = { ...session };
+    this.sessions.set(copy.sessionId, copy);
+    return copy;
+  }
+
+  async findRtcSession(sessionId: string): Promise<RtcSessionRecord | null> {
+    const s = this.sessions.get(sessionId);
+    return s ? { ...s } : null;
+  }
+
+  async closeRtcSession(sessionId: string, disconnectedAt: Date): Promise<void> {
+    const s = this.sessions.get(sessionId);
+    if (s) s.disconnectedAt = disconnectedAt;
+  }
+
+  async upsertRtcParticipant(participant: RtcParticipantRecord): Promise<RtcParticipantRecord> {
+    const copy = { ...participant };
+    this.participants.set(copy.participantId, copy);
+    return copy;
+  }
+
+  async markParticipantDisconnected(participantId: string, leftAt: Date): Promise<void> {
+    const p = this.participants.get(participantId);
+    if (p) {
+      p.status = 'disconnected';
+      p.leftAt = leftAt;
+    }
+  }
+
+  async listActiveParticipants(roomId: string): Promise<RtcParticipantRecord[]> {
+    return [...this.participants.values()]
+      .filter((p) => p.roomId === roomId && p.status === 'connected')
+      .map((p) => ({ ...p }));
+  }
+
+  async createRtcProducer(producer: RtcProducerRecord): Promise<RtcProducerRecord> {
+    const copy = { ...producer };
+    this.producers.set(copy.producerId, copy);
+    return copy;
+  }
+
+  async closeRtcProducer(producerId: string, closedAt: Date): Promise<void> {
+    const p = this.producers.get(producerId);
+    if (p) p.closedAt = closedAt;
+  }
+
+  async listActiveProducers(roomId: string): Promise<RtcProducerRecord[]> {
+    return [...this.producers.values()]
+      .filter((p) => p.roomId === roomId && !p.closedAt)
+      .map((p) => ({ ...p }));
+  }
+
+  async createRtcConsumer(consumer: RtcConsumerRecord): Promise<RtcConsumerRecord> {
+    const copy = { ...consumer };
+    this.consumers.set(copy.consumerId, copy);
+    return copy;
+  }
+
+  async closeRtcConsumer(consumerId: string, closedAt: Date): Promise<void> {
+    const c = this.consumers.get(consumerId);
+    if (c) c.closedAt = closedAt;
+  }
+
+  async appendQualityStat(stat: RtcQualityStatRecord): Promise<RtcQualityStatRecord> {
+    const copy = { ...stat };
+    this.qualityStats.push(copy);
+    return copy;
+  }
+
+  async listQualityStats(roomId: string, limit = 100): Promise<RtcQualityStatRecord[]> {
+    return this.qualityStats
+      .filter((q) => q.roomId === roomId)
+      .sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime())
+      .slice(0, limit)
+      .map((q) => ({ ...q }));
   }
 }

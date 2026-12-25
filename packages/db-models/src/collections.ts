@@ -9,6 +9,14 @@ export const COLLECTIONS = {
   API_KEYS: 'api_keys',
   ADMIN_USERS: 'rtc_admin_users',
   AUDIT_LOGS: 'rtc_audit_logs',
+  RTC_NODES: 'rtc_nodes',
+  RTC_WORKERS: 'rtc_workers',
+  RTC_ROOMS: 'rtc_rooms',
+  RTC_SESSIONS: 'rtc_sessions',
+  RTC_PARTICIPANTS: 'rtc_participants',
+  RTC_PRODUCERS: 'rtc_producers',
+  RTC_CONSUMERS: 'rtc_consumers',
+  RTC_QUALITY_STATS: 'rtc_quality_stats',
 } as const;
 
 const COLLECTION_VALIDATORS: Record<string, Record<string, unknown>> = {
@@ -94,4 +102,36 @@ export async function ensureIndexesAndValidation(db: Db): Promise<void> {
   await db
     .collection(COLLECTIONS.AUDIT_LOGS)
     .createIndex({ targetType: 1, targetId: 1 });
+
+  // Phase 2 RTC Media & Session Indexes
+  await db.collection(COLLECTIONS.RTC_NODES).createIndex({ nodeId: 1 }, { unique: true });
+  await db.collection(COLLECTIONS.RTC_NODES).createIndex({ status: 1, lastHeartbeatAt: -1 });
+
+  await db.collection(COLLECTIONS.RTC_WORKERS).createIndex({ workerId: 1 }, { unique: true });
+  await db.collection(COLLECTIONS.RTC_WORKERS).createIndex({ nodeId: 1, status: 1 });
+
+  await db.collection(COLLECTIONS.RTC_ROOMS).createIndex({ roomId: 1 }, { unique: true });
+  await db
+    .collection(COLLECTIONS.RTC_ROOMS)
+    .createIndex({ projectId: 1, channelName: 1, status: 1 });
+
+  await db.collection(COLLECTIONS.RTC_SESSIONS).createIndex({ sessionId: 1 }, { unique: true });
+  await db.collection(COLLECTIONS.RTC_SESSIONS).createIndex({ roomId: 1, uid: 1 });
+
+  await db
+    .collection(COLLECTIONS.RTC_PARTICIPANTS)
+    .createIndex({ participantId: 1 }, { unique: true });
+  await db
+    .collection(COLLECTIONS.RTC_PARTICIPANTS)
+    .createIndex({ roomId: 1, status: 1 });
+
+  await db.collection(COLLECTIONS.RTC_PRODUCERS).createIndex({ producerId: 1 }, { unique: true });
+  await db.collection(COLLECTIONS.RTC_PRODUCERS).createIndex({ roomId: 1, closedAt: 1 });
+
+  await db.collection(COLLECTIONS.RTC_CONSUMERS).createIndex({ consumerId: 1 }, { unique: true });
+  await db.collection(COLLECTIONS.RTC_CONSUMERS).createIndex({ roomId: 1, sessionId: 1 });
+
+  await db
+    .collection(COLLECTIONS.RTC_QUALITY_STATS)
+    .createIndex({ roomId: 1, recordedAt: -1 });
 }

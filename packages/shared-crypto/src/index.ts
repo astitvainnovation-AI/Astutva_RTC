@@ -188,3 +188,29 @@ export function signWebhookPayload(payload: string, secret: string, timestampSec
   const signedContent = `${timestampSec}.${payload}`;
   return crypto.createHmac('sha256', secret).update(signedContent, 'utf8').digest('hex');
 }
+
+export interface EphemeralTurnCredentials {
+  username: string;
+  credential: string;
+  ttlSeconds: number;
+  urls: string[];
+}
+
+/**
+ * Generates short-lived coturn REST/use-auth-secret credentials (HMAC-SHA1).
+ */
+export function generateTurnCredentials(
+  uid: string,
+  sharedSecret: string,
+  ttlSeconds: number,
+  urls: string[],
+  nowSeconds = Math.floor(Date.now() / 1000),
+): EphemeralTurnCredentials {
+  const expiry = nowSeconds + ttlSeconds;
+  const username = `${expiry}:${uid}`;
+  const credential = crypto
+    .createHmac('sha1', sharedSecret)
+    .update(username, 'utf8')
+    .digest('base64');
+  return { username, credential, ttlSeconds, urls };
+}

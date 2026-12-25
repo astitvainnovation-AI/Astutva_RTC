@@ -1,0 +1,34 @@
+{
+  "name": "@yarortc/rtc-signaling",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@yarortc/db-models": "workspace:*",
+    "@yarortc/redis-state": "workspace:*",
+    "@yarortc/rtc-config": "workspace:*",
+    "@yarortc/sfu-core": "workspace:*",
+    "@yarortc/shared-crypto": "workspace:*",
+    "@yarortc/shared-types": "workspace:*",
+    "ws": "^8.18.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.14"
+  }
+}

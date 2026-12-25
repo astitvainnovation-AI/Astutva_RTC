@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>YaroRTC / Astitva RTC — Real WebRTC Two-Peer Audio Test</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+      label { display: block; margin: 8px 0 4px; font-weight: 600; }
+      input { width: 100%; padding: 6px 8px; box-sizing: border-box; }
+      button { margin: 12px 8px 12px 0; padding: 8px 16px; cursor: pointer; }
+      pre { background: #111; color: #0f0; padding: 12px; border-radius: 6px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>YaroRTC Phase 2 — Real WebRTC Audio Test</h1>
+    <label>Signaling WS URL</label>
+    <input id="wsUrl" value="ws://127.0.0.1:3202" />
+    <label>App ID</label>
+    <input id="appId" />
+    <label>Channel</label>
+    <input id="channel" value="test-room" />
+    <label>UID</label>
+    <input id="uid" value="user-1" />
+    <label>RTC Token</label>
+    <input id="token" />
+    <div>
+      <button id="joinBtn">Join &amp; Publish Audio</button>
+      <button id="leaveBtn">Leave</button>
+    </div>
+    <audio id="remoteAudio" autoplay playsinline></audio>
+    <h3>WebRTC Transport &amp; RTP Stats</h3>
+    <pre id="stats">{}</pre>
+    <h3>Signaling Log</h3>
+    <pre id="log"></pre>
+    <script type="module" src="/dist/client.js"></script>
+  </body>
+</html>

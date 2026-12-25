@@ -2,21 +2,25 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.3.0] - 2026-12-25 (Phase 2 — Core RTC Media Infrastructure)
+
+### Added
+- `packages/sfu-core`: Replaceable `SfuEngine` interface and `MediasoupSfuEngine` (workers, routers, WebRTC transports, producers, consumers, worker recovery, drain, metrics).
+- `packages/shared-types`: Phase 2 RTC media/session types (`RtcNodeRecord`, `RtcWorkerRecord`, `RtcRoomRecord`, `RtcSessionRecord`, `RtcParticipantRecord`, `RtcProducerRecord`, `RtcConsumerRecord`, `RtcQualityStatRecord`) and Signaling Protocol v1 schemas.
+- `packages/shared-crypto`: Ephemeral `coturn` HMAC-SHA1 TURN credential generator (`generateTurnCredentials`).
+- `packages/db-models` & `packages/redis-state`: Added 8 RTC media/session collections/indexes and Redis room/participant/heartbeat state helpers.
+- `services/rtc-signaling`: WebSocket signaling server on port `3202` implementing all 17 Protocol v1 events, idempotency, role authorization, reconnect/duplicate handling, and disconnect cleanup.
+- `services/rtc-media-node`: Media node agent with authenticated `/internal/{status,drain,disable,enable}` endpoints, CPU/RAM/worker monitoring, and Redis heartbeats.
+- `infra/turn`: `coturn` configuration (`turnserver.conf`) and firewall/monitoring documentation.
+- `apps/rtc-test-client`: Minimal browser WebRTC test app (`mediasoup-client`) and local dev harness (`dev-harness.mjs`).
+- `docs/PHASE_2_CORE_RTC.md`: SFU architecture, signaling protocol v1, TURN setup, DB changes, and real-device test instructions.
+
 ## [0.2.0] - 2026-12-25 (Phase 1 — Foundation)
 
 ### Added
-- `packages/shared-types`: Domain types, `RTCAppError` / `RTCErrorCode`, RBAC permission types, and Zod validation schemas.
-- `packages/rtc-config`: Environment configuration validator enforcing port isolation (blocking `3100`, `3101`, `3102`, `3105`) and isolated Redis namespaces (`astitva:rtc`, `yaro:rtc`).
-- `packages/shared-crypto`: Argon2id password hashing, AES-256-GCM secret encryption, App ID/Certificate/API key generation, and HMAC-SHA256 RTC token signing & verification.
-- `packages/redis-state`: `IoRedisStateStore` + `MemoryRedisStateStore`, namespaced key helpers, refresh token session storage, RTC token revocation, and rate limiting.
-- `packages/db-models`: MongoDB schema validators, index migrations (`ensureIndexesAndValidation`), `MongoDataStore`, and `InMemoryDataStore` with strict `orgId` scoping.
-- `packages/rtc-auth`: Short-lived JWT access tokens (`jose`), refresh token rotation with reuse detection, RBAC permission matrix, and cross-tenant guards.
-- `services/rtc-api`: Fastify `/v1` control-plane service on port `3201` with auth, org/member management, project CRUD, App Certificate generation/rotation, API keys, RTC token service, rate limiting, and immutable audit logs.
-- `docs/PHASE_1_FOUNDATION.md`: Database schema, REST API v1, environment variable, and security test documentation.
-- 25 automated unit and integration/security tests passing across all 6 workspace packages/services.
+- Foundation packages (`shared-types`, `rtc-config`, `shared-crypto`, `redis-state`, `db-models`, `rtc-auth`) and `services/rtc-api` on port `3201` with 25 passing unit & security tests.
 
 ## [0.1.0] - 2026-12-25 (Phase 0)
 
 ### Added
-- Completed Phase 0 Discovery, Safety Audit, Capacity & Port Verification, and Master Architecture ([docs/PHASE_0_AUDIT_AND_ARCHITECTURE.md](docs/PHASE_0_AUDIT_AND_ARCHITECTURE.md)).
-- Initialized independent `YaroRTC` pnpm + TypeScript monorepo (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `README.md`).
+- Phase 0 Discovery, Safety Audit, and Master Architecture; initialized `YaroRTC` monorepo.

@@ -1,0 +1,21 @@
+{
+  "name": "@yarortc/rtc-test-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/client.ts --bundle --format=esm --outfile=dist/client.js --sourcemap",
+    "start": "node dev-harness.mjs",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@yarortc/db-models": "workspace:*",
+    "@yarortc/redis-state": "workspace:*",
+    "@yarortc/rtc-config": "workspace:*",
+    "@yarortc/rtc-signaling": "workspace:*",
+    "@yarortc/sfu-core": "workspace:*",
+    "@yarortc/shared-crypto": "workspace:*",
+    "esbuild": "^0.28.2",
+    "mediasoup-client": "^3.7.16"
+  }
+}
