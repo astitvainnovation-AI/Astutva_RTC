@@ -45,9 +45,9 @@ flowchart TB
 ## 4. Verification Status & Known Limitations
 
 - **Verified:**
-  - `pnpm build` and `pnpm typecheck` passed across all 12 workspace projects.
-  - `pnpm test` passed **33/33 tests** across 10 test files, including `mobile/react-native-yaro-rtc/src/__tests__/sdk.test.ts` (testing `initialize`, `createClient`, `joinRoom`, `setAudioRoute`, `reconnect` deduplication, microphone permission denial, and audience role handling against live `rtc-signaling` + `MediasoupSfuEngine`).
-- **Not Executed / Limitations on This Host:**
-  - **Physical Android Device Testing:** `adb devices` reported **0 attached Android devices**. Real microphone capture, Bluetooth/speaker hardware routing, Wi-Fi-to-cellular handoff, TURN relay, and battery/thermal/CPU/RAM measurements on physical Android hardware have **not** been executed yet.
-  - **Android Gradle Build:** `D:\Android\Sdk` and OpenJDK 17 are present, but no standalone React Native host Android app (`gradlew`) is initialized in `YaroRTC` yet, so `.kt` files have not been compiled with `gradle` on this host.
-  - **Do not proceed to Phase 4** until `react-native-yaro-rtc` is linked into a React Native Android app, compiled with Gradle, and tested on two physical Android devices.
+  - **Android Gradle Build (`apps/rn-android-test`):** Linked `react-native-yaro-rtc` (`mobile/react-native-yaro-rtc`) and `react-native-webrtc@124.0.8` into React Native `0.89.1` via autolinking (`pnpm exec react-native config`). Fixed `onRequestPermissionsResult` Kotlin signature (`Array<String>`) in `YaroRtcAudioModule.kt`. Ran `.\gradlew.bat assembleDebug --no-daemon` with Gradle `9.7.1`, Java `17.0.17`, NDK `28.2.13676358`, and Android SDK `37.0`: **BUILD SUCCESSFUL** (`150 actionable tasks`), producing `apps/rn-android-test/android/app/build/outputs/apk/debug/app-debug.apk` (`167,541,657` bytes).
+  - **WebRTC Compatibility Audit:** `mediasoup-client@3.7.16` includes `ReactNative106` handler; `mobile/react-native-yaro-rtc/src/client.ts` explicitly selects `new Device({ handlerName: 'ReactNative106' })` when `navigator.product === 'ReactNative'`.
+  - **Workspace Build, Typecheck & Tests:** `pnpm build`, `pnpm typecheck`, and `pnpm test` (**33/33 tests** across 10 test files) all passed.
+- **Pending (Physical Devices Unavailable):**
+  - **Physical Android Devices:** `adb devices` reported **0 attached Android devices**. APK installation, real microphone capture, speaker/earpiece/Bluetooth hardware routing, Wi-Fi ↔ cellular handoff, TURN relay, and CPU/RAM/battery/thermal measurements on physical Android hardware have **not** been executed.
+  - **Do not proceed to Phase 4** until two physical Android devices are connected via ADB and real two-way audio + native audio routing are verified with `app-debug.apk`.

@@ -2,6 +2,18 @@
 
 All notable changes to `YaroRTC` (Astitva RTC Cloud + Yaro RTC) are documented in this file.
 
+## [0.4.1] - 2026-12-25 (Phase 3.1 — Android Host App & Gradle Compilation)
+
+### Added
+- `apps/rn-android-test`: Minimal React Native `0.89.1` Android integration host app linking `react-native-yaro-rtc` and `react-native-webrtc@124.0.8`.
+
+### Fixed
+- `mobile/react-native-yaro-rtc/android/src/main/java/com/yarortc/YaroRtcAudioModule.kt`: Fixed `onRequestPermissionsResult` parameter type (`Array<String>`) for React Native `0.89` `PermissionListener` compatibility.
+- `mobile/react-native-yaro-rtc/src/client.ts`: Explicitly select `ReactNative106` handler in `mediasoup-client` when `navigator.product === 'ReactNative'`.
+
+### Verified
+- `.\gradlew.bat assembleDebug --no-daemon`: **BUILD SUCCESSFUL** (`app-debug.apk`, `167,541,657` bytes). Physical device audio tests remain pending (`adb devices` empty).
+
 ## [0.4.0] - 2026-12-25 (Phase 3 — React Native Android SDK & Native Module)
 
 ### Added

@@ -93,7 +93,7 @@ class YaroRtcAudioModule(private val reactContext: ReactApplicationContext) :
 
     override fun onRequestPermissionsResult(
         requestCode: Int,
-        permissions: Array<out String>,
+        permissions: Array<String>,
         grantResults: IntArray
     ): Boolean {
         if (requestCode != REQ_CODE_RECORD_AUDIO) return false

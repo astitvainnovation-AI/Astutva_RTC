@@ -283,7 +283,8 @@ export class YaroRtcClient {
 
     // Initialize mediasoup-client Device if WebRTC globals are available
     if (typeof RTCPeerConnection !== 'undefined') {
-      this.device = new Device();
+      const isRn = typeof navigator === 'object' && navigator.product === 'ReactNative';
+      this.device = isRn ? new Device({ handlerName: 'ReactNative106' }) : new Device();
       await this.device.load({
         routerRtpCapabilities: joined.payload['rtpCapabilities'] as msTypes.RtpCapabilities,
       });
